@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskFlow - Smart Task Manager</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* ===== GLOBAL STYLES ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        /* ===== CSS VARIABLES FOR CONSISTENT THEMING ===== */
+        :root {
+            --primary: #4361ee;
+            --primary-dark: #3a56d4;
+            --secondary: #7209b7;
+            --success: #4cc9f0;
+            --warning: #f72585;
+            --light: #f8f9fa;
+            --dark: #212529;
+            --gray: #6c757d;
+            --border: #dee2e6;
+            --shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+            --radius: 8px;
+        }
+
+        /* ===== BODY STYLES WITH MODE-SPECIFIC GRADIENTS ===== */
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: var(--dark);
+            min-height: 100vh;
+            padding: 15px;
+        }
+
+        body.user-mode {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+        }
+
+        body.presentation-mode {
+            background: linear-gradient(135deg, #fd79a8 0%, #e84393 100%);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* ===== HEADER STYLES ===== */
+        .header {
+            background: white;
+            border-radius: var(--radius);
+            padding: 15px 20px;
+            margin-bottom: 15px;
+            box-shadow: var(--shadow);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-content h1 {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 4px;
+        }
+
+        .subtitle {
+            color: var(--gray);
+            font-size: 12px;
+        }
+
+        /* ===== MODE TOGGLE STYLES ===== */
+        .mode-toggle {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toggle-label {
+            font-weight: 600;
+            color: var(--dark);
+            font-size: 12px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 24px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--primary);
+            border-radius: 24px;
+            transition: .4s;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background: white;
+            border-radius: 50%;
+            transition: .4s;
+        }
+
+        input:checked + .toggle-slider {
+            background: var(--secondary);
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+
+        .mode-indicator {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+
+        .user-mode-indicator {
+            background: var(--success);
+            color: white;
+        }
+
+        .presentation-mode-indicator {
+            background: var(--warning);
+            color: white;
+        }
+
+        /* ===== STATUS BAR STYLES ===== */
+        .status-bar {
+            background: white;
+            border-radius: var(--radius);
+            padding: 10px 15px;
+            margin-bottom: 15px;
+            box-shadow: var(--shadow);
+            text-align: center;
+            font-size: 12px;
+        }
+
+        .status-connected {
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .status-disconnected {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        /* ===== MAIN CONTENT LAYOUT ===== */
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        /* ===== USER MODE SPECIFIC LAYOUT ===== */
+        .user-mode-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 15px;
+        }
+
+        /* ===== PANEL STYLES ===== */
+        .panel {
+            background: white;
+            border-radius: var(--radius);
+            padding: 15px;
+            box-shadow: var(--shadow);
+            margin-bottom: 15px;
+        }
+
+        .panel h2 {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: var(--dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* ===== MODE-SPECIFIC CONTENT VISIBILITY ===== */
+        .user-mode-content {
+            display: none;
+        }
+
+        .user-mode .user-mode-content {
+            display: block;
+        }
+
+        .user-mode .presentation-mode-content {
+            display: none;
+        }
+
+        .presentation-mode .user-mode-content {
+            display: none;
+        }
+
+        .presentation-mode .presentation-mode-content {
+            display: block;
+        }
+
+        /* ===== STATISTICS SECTION STYLES ===== */
+        .statistics-section {
+            margin-bottom: 12px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            border-radius: var(--radius);
+            text-align: center;
+        }
+
+        .stat-number {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            opacity: 0.9;
+        }
+
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .chart-container {
+            background: var(--light);
+            padding: 12px;
+            border-radius: var(--radius);
+            height: 160px;
+        }
+
+        /* ===== QUOTES SECTION STYLES ===== */
+        .quotes-section {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+            border-radius: var(--radius);
+            padding: 15px;
+            text-align: center;
+            height: fit-content;
+        }
+
+        .quote-icon {
+            font-size: 1.5em;
+            margin-bottom: 8px;
+            opacity: 0.7;
+        }
+
+        .quote-text {
+            font-size: 14px;
+            font-style: italic;
+            color: var(--dark);
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        .quote-author {
+            font-weight: 600;
+            color: var(--primary);
+            font-size: 11px;
+        }
+
+        /* ===== PROCESS FLOW STYLES ===== */
+        .process-section {
+            margin-bottom: 15px;
+        }
+
+        .process-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .process-step {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            opacity: 0.4;
+        }
+
+        .process-step.active {
+            opacity: 1;
+            border-color: var(--primary);
+            background: linear-gradient(135deg, #f0f9ff, #e0f2fe);
+            transform: translateX(4px);
+        }
+
+        .step-number {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            color: var(--gray);
+            font-size: 12px;
+            transition: all 0.3s ease;
+        }
+
+        .process-step.active .step-number {
+            background: var(--primary);
+            color: white;
+        }
+
+        .step-content h3 {
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .step-content p {
+            font-size: 10px;
+            color: var(--gray);
+        }
+
+        /* ===== API MONITOR STYLES ===== */
+        .api-monitor {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .request-panel, .response-panel {
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .request-panel h3, .response-panel h3 {
+            background: var(--primary);
+            color: white;
+            padding: 8px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .response-panel h3 {
+            background: var(--secondary);
+        }
+
+        .code-display {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 10px;
+            min-height: 100px;
+            max-height: 120px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 10px;
+            line-height: 1.3;
+        }
+
+        /* ===== TASK FORM STYLES ===== */
+        .task-form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-weight: 500;
+            color: var(--dark);
+            font-size: 12px;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+            font-size: 12px;
+        }
+
+        .submit-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .submit-btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .submit-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+
+        /* ===== TASKS SECTION STYLES ===== */
+        .tasks-container {
+            margin-top: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 15px;
+            color: var(--gray);
+        }
+
+        .empty-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 14px;
+            margin-bottom: 4px;
+        }
+
+        .empty-state p {
+            font-size: 12px;
+        }
+
+        /* ===== TASK ITEM STYLES ===== */
+        .task-item {
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 8px;
+            transition: all 0.3s ease;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .task-item:hover {
+            box-shadow: var(--shadow);
+        }
+
+        .task-item.completed {
+            opacity: 0.7;
+            background: #f8f9fa;
+        }
+
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+        }
+
+        .task-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 6px;
+        }
+
+        .task-title {
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--dark);
+            flex: 1;
+        }
+
+        .task-priority {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 9px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .priority-high { background: #ff6b6b; color: white; }
+        .priority-medium { background: #ffd93d; color: black; }
+        .priority-low { background: #6bcf7f; color: white; }
+
+        .task-description {
+            font-size: 12px;
+            color: var(--gray);
+            margin-bottom: 8px;
+            line-height: 1.3;
+        }
+
+        .task-meta {
+            font-size: 10px;
+            color: var(--gray);
+            margin-bottom: 8px;
+        }
+
+        .task-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .task-actions button {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-complete { background: #6bcf7f; color: white; }
+        .btn-complete:hover { background: #5bbf6f; }
+
+        .btn-edit { background: #4CAF50; color: white; }
+        .btn-edit:hover { background: #45a049; }
+
+        .btn-delete { background: #ff6b6b; color: white; }
+        .btn-delete:hover { background: #ef5b5b; }
+
+        /* ===== EDIT FORM STYLES ===== */
+        .edit-form {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-top: 8px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 6px;
+        }
+
+        .edit-form input,
+        .edit-form textarea,
+        .edit-form select {
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .edit-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .edit-actions button {
+            padding: 4px 8px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 11px;
+        }
+
+        .edit-actions button:first-child {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .edit-actions button:last-child {
+            background: #f44336;
+            color: white;
+        }
+
+        /* ===== DEMO GUIDE STYLES ===== */
+        .demo-guide {
+            background: white;
+            border-radius: var(--radius);
+            padding: 12px;
+            box-shadow: var(--shadow);
+        }
+
+        .demo-guide h3 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--dark);
+        }
+
+        .guide-steps {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .guide-step {
+            background: #f8f9fa;
+            padding: 8px;
+            border-radius: 6px;
+            border-left: 3px solid var(--primary);
+        }
+
+        .guide-step p {
+            font-size: 11px;
+            color: var(--dark);
+        }
+
+        /* ===== RESPONSIVE DESIGN ===== */
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .user-mode-layout {
+                grid-template-columns: 1fr;
+            }
+            
+            .charts-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .guide-steps {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            
+            .header {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+            
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .api-monitor {
+                grid-template-columns: 1fr;
+            }
+            
+            .guide-steps {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="user-mode">
+    <div class="container">
+        <!-- ===== HEADER SECTION ===== -->
+        <header class="header">
+            <div class="header-content">
+                <h1>TaskFlow Manager</h1>
+                <p class="subtitle">Smart Task Management with Dual Modes</p>
+            </div>
+            
+            <!-- ===== MODE TOGGLE ===== -->
+            <div class="mode-toggle">
+                <span class="toggle-label">User</span>
+                <label class="toggle-switch">
+                    <input type="checkbox" id="modeToggle">
+                    <span class="toggle-slider"></span>
+                </label>
+                <span class="toggle-label">Presentation</span>
+                <div id="modeIndicator" class="mode-indicator user-mode-indicator">
+                    User
+                </div>
+            </div>
+        </header>
+
+        <!-- ===== STATUS BAR ===== -->
+        <div class="status-bar">
+            <span id="connectionStatus">Checking backend connection...</span>
+        </div>
+
+        <!-- ===== USER MODE CONTENT ===== -->
+        <div class="user-mode-content">
+            <div class="user-mode-layout">
+                <!-- ===== LEFT COLUMN: STATISTICS & TASKS ===== -->
+                <div class="left-column">
+                    <!-- ===== STATISTICS SECTION ===== -->
+                    <section class="panel statistics-section">
+                        <h2>📊 Statistics</h2>
+                        <div class="stats-grid">
+                            <div class="stat-card">
+                                <div class="stat-number" id="totalTasksStat">0</div>
+                                <div class="stat-label">Total</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-number" id="completedTasksStat">0</div>
+                                <div class="stat-label">Done</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-number" id="pendingTasksStat">0</div>
+                                <div class="stat-label">Pending</div>
+                            </div>
+                        </div>
+                        
+                        <!-- ===== CHARTS CONTAINER ===== -->
+                        <div class="charts-container">
+                            <div class="chart-container">
+                                <canvas id="completionChart"></canvas>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="priorityChart"></canvas>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ===== TASKS LIST SECTION ===== -->
+                    <section class="panel">
+                        <h2>📋 Tasks</h2>
+                        <div id="tasksContainer" class="tasks-container">
+                            <div class="empty-state">
+                                <div class="empty-icon">📋</div>
+                                <h3>No tasks yet</h3>
+                                <p>Create your first task to get started</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ===== RIGHT COLUMN: MOTIVATION & TASK CREATION ===== -->
+                <div class="right-column">
+                    <!-- ===== TASK CREATION FORM ===== -->
+                    <section class="panel">
+                        <h2>✨ New Task</h2>
+                        <form id="taskForm" class="task-form">
+                            <div class="form-group">
+                                <label for="title">Title *</label>
+                                <input type="text" id="title" placeholder="What needs to be done?" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="description">Description</label>
+                                <textarea id="description" placeholder="Add details..."></textarea>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="priority">Priority</label>
+                                <select id="priority">
+                                    <option value="low">Low</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" id="submitBtn" class="submit-btn">
+                                Create Task
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- ===== MOTIVATIONAL QUOTES SECTION ===== -->
+                    <section class="quotes-section">
+                        <div class="quote-icon">💫</div>
+                        <div class="quote-text" id="quoteText">
+                            The secret of getting ahead is getting started.
+                        </div>
+                        <div class="quote-author" id="quoteAuthor">- Mark Twain</div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== PRESENTATION MODE CONTENT ===== -->
+        <div class="presentation-mode-content">
+            <div class="main-content">
+                <!-- ===== LEFT PANEL - PROCESS & API ===== -->
+                <div class="left-panel">
+                    <!-- ===== PROCESS FLOW VISUALIZATION ===== -->
+                    <section class="panel process-section">
+                        <h2>🔄 Process Flow</h2>
+                        <div class="process-steps">
+                            <div class="process-step" id="step1">
+                                <div class="step-number">1</div>
+                                <div class="step-content">
+                                    <h3>User Input</h3>
+                                    <p>Fill form and submit</p>
+                                </div>
+                            </div>
+                            
+                            <div class="process-step" id="step2">
+                                <div class="step-number">2</div>
+                                <div class="step-content">
+                                    <h3>Frontend Processing</h3>
+                                    <p>Prepare API request</p>
+                                </div>
+                            </div>
+                            
+                            <div class="process-step" id="step3">
+                                <div class="step-number">3</div>
+                                <div class="step-content">
+                                    <h3>API Call</h3>
+                                    <p>POST to backend</p>
+                                </div>
+                            </div>
+                            
+                            <div class="process-step" id="step4">
+                                <div class="step-number">4</div>
+                                <div class="step-content">
+                                    <h3>Backend Processing</h3>
+                                    <p>Node.js processes</p>
+                                </div>
+                            </div>
+                            
+                            <div class="process-step" id="step5">
+                                <div class="step-number">5</div>
+                                <div class="step-content">
+                                    <h3>Response</h3>
+                                    <p>JSON response</p>
+                                </div>
+                            </div>
+                            
+                            <div class="process-step" id="step6">
+                                <div class="step-number">6</div>
+                                <div class="step-content">
+                                    <h3>UI Update</h3>
+                                    <p>Update task list</p>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ===== API COMMUNICATION MONITOR ===== -->
+                    <section class="panel">
+                        <h2>🔍 API Monitor</h2>
+                        <div class="api-monitor">
+                            <div class="request-panel">
+                                <h3>Request →</h3>
+                                <div class="code-display" id="requestDisplay">
+                                    <pre>Waiting for action...</pre>
+                                </div>
+                            </div>
+                            <div class="response-panel">
+                                <h3>← Response</h3>
+                                <div class="code-display" id="responseDisplay">
+                                    <pre>Response will appear here</pre>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- ===== RIGHT PANEL - INTERACTIVE ===== -->
+                <div class="right-panel">
+                    <!-- ===== TASK CREATION FORM ===== -->
+                    <section class="panel">
+                        <h2>✨ Create Task</h2>
+                        <form id="taskFormPresentation" class="task-form">
+                            <div class="form-group">
+                                <label for="titlePresentation">Title *</label>
+                                <input type="text" id="titlePresentation" placeholder="Enter task title" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="descriptionPresentation">Description</label>
+                                <textarea id="descriptionPresentation" placeholder="Enter description"></textarea>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="priorityPresentation">Priority</label>
+                                <select id="priorityPresentation">
+                                    <option value="low">Low</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="high">High</option>
+                                </select>
+                            </div>
+                            
+                            <button type="submit" id="submitBtnPresentation" class="submit-btn">
+                                Create Task
+                            </button>
+                        </form>
+                    </section>
+
+                    <!-- ===== TASKS LIST ===== -->
+                    <section class="panel">
+                        <h2>📋 Tasks</h2>
+                        <div id="tasksContainerPresentation" class="tasks-container">
+                            <div class="empty-state">
+                                <div class="empty-icon">📋</div>
+                                <h3>No tasks yet</h3>
+                                <p>Create your first task</p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+
+       
+    </div>
+
+   <script>
+    // ===== ENHANCED TASK MANAGER CLASS =====
+    class EnhancedTaskManager {
+        constructor() {
+            this.tasks = [];
+            this.API_BASE_URL = 'http://localhost:8081';
+            this.backendConnected = false;
+            this.currentMode = 'user';
+            this.charts = {};
+            this.editingTask = null;
+            this.editFormData = {
+                title: '',
+                description: '',
+                priority: 'medium'
+            };
+            this.quotes = [
+                { text: "The secret of getting ahead is getting started.", author: "Mark Twain" },
+                { text: "Your time is limited, don't waste it living someone else's life.", author: "Steve Jobs" },
+                { text: "The way to get started is to quit talking and begin doing.", author: "Walt Disney" },
+                { text: "Don't watch the clock; do what it does. Keep going.", author: "Sam Levenson" },
+                { text: "The future depends on what you do today.", author: "Mahatma Gandhi" }
+            ];
+            
+            this.init();
+        }
+
+        async init() {
+            await this.checkBackendConnection();
+            this.bindEvents();
+            this.setupCharts();
+            this.showRandomQuote();
+            
+            if (this.backendConnected) {
+                this.loadTasks();
+            }
+        }
+
+        async checkBackendConnection() {
+            const statusElement = document.getElementById('connectionStatus');
+            
+            try {
+                statusElement.textContent = 'Testing backend connection...';
+                statusElement.className = 'status-disconnected';
+                
+                const response = await fetch(`${this.API_BASE_URL}/api/health`);
+                
+                if (response.ok) {
+                    this.backendConnected = true;
+                    statusElement.textContent = '✅ Backend Connected';
+                    statusElement.className = 'status-connected';
+                } else {
+                    throw new Error('Backend returned error status');
+                }
+            } catch (error) {
+                this.backendConnected = false;
+                statusElement.textContent = '❌ Backend Not Connected';
+                statusElement.className = 'status-disconnected';
+            }
+        }
+
+        bindEvents() {
+            document.getElementById('modeToggle').addEventListener('change', (e) => {
+                this.toggleMode(e.target.checked);
+            });
+
+            document.getElementById('taskForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.createTask();
+            });
+
+            document.getElementById('taskFormPresentation').addEventListener('submit', (e) => {
+                e.preventDefault();
+                this.createTask();
+            });
+        }
+
+        toggleMode(isPresentationMode) {
+            const body = document.body;
+            const modeIndicator = document.getElementById('modeIndicator');
+            
+            if (isPresentationMode) {
+                this.currentMode = 'presentation';
+                body.className = 'presentation-mode';
+                modeIndicator.textContent = 'Presentation';
+                modeIndicator.className = 'mode-indicator presentation-mode-indicator';
+                this.resetProcessFlow();
+            } else {
+                this.currentMode = 'user';
+                body.className = 'user-mode';
+                modeIndicator.textContent = 'User';
+                modeIndicator.className = 'mode-indicator user-mode-indicator';
+            }
+            
+            this.renderTasks();
+        }
+
+        resetProcessFlow() {
+            document.querySelectorAll('.process-step').forEach(step => {
+                step.classList.remove('active');
+            });
+        }
+
+        setupCharts() {
+            const completionCtx = document.getElementById('completionChart').getContext('2d');
+            const priorityCtx = document.getElementById('priorityChart').getContext('2d');
+
+            this.charts.completionChart = new Chart(completionCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Completed', 'Pending'],
+                    datasets: [{
+                        data: [0, 0],
+                        backgroundColor: ['#4cc9f0', '#7209b7'],
+                        borderWidth: 1,
+                        borderColor: '#fff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 10, font: { size: 9 } }
+                        }
+                    }
+                }
+            });
+
+            this.charts.priorityChart = new Chart(priorityCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['High', 'Medium', 'Low'],
+                    datasets: [{
+                        label: 'Tasks',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#ff6b6b', '#ffd93d', '#6bcf7f'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 8 } } },
+                        x: { ticks: { font: { size: 8 } } }
+                    }
+                }
+            });
+        }
+
+        updateCharts() {
+            if (!this.charts.completionChart || !this.charts.priorityChart) return;
+
+            const completed = this.tasks.filter(task => task.completed).length;
+            const pending = this.tasks.length - completed;
+            const highPriority = this.tasks.filter(task => task.priority === 'high').length;
+            const mediumPriority = this.tasks.filter(task => task.priority === 'medium').length;
+            const lowPriority = this.tasks.filter(task => task.priority === 'low').length;
+
+            this.charts.completionChart.data.datasets[0].data = [completed, pending];
+            this.charts.completionChart.update();
+
+            this.charts.priorityChart.data.datasets[0].data = [highPriority, mediumPriority, lowPriority];
+            this.charts.priorityChart.update();
+
+            document.getElementById('totalTasksStat').textContent = this.tasks.length;
+            document.getElementById('completedTasksStat').textContent = completed;
+            document.getElementById('pendingTasksStat').textContent = pending;
+        }
+
+        showRandomQuote() {
+            const randomIndex = Math.floor(Math.random() * this.quotes.length);
+            const quote = this.quotes[randomIndex];
+            document.getElementById('quoteText').textContent = quote.text;
+            document.getElementById('quoteAuthor').textContent = `- ${quote.author}`;
+        }
+
+        updateProcessStep(step) {
+            this.resetProcessFlow();
+            
+            for (let i = 1; i <= step; i++) {
+                const stepEl = document.getElementById(`step${i}`);
+                if (stepEl) {
+                    setTimeout(() => {
+                        stepEl.classList.add('active');
+                    }, (i - 1) * 300);
+                }
+            }
+        }
+
+        updateAPIDisplay(request, response) {
+            const requestDisplay = document.getElementById('requestDisplay');
+            const responseDisplay = document.getElementById('responseDisplay');
+            
+            if (request) requestDisplay.innerHTML = `<pre>${request}</pre>`;
+            if (response) responseDisplay.innerHTML = `<pre>${response}</pre>`;
+        }
+
+        async loadTasks() {
+            if (!this.backendConnected) {
+                this.updateAPIDisplay('GET /tasks', 'Backend not connected');
+                return;
+            }
+
+            try {
+                if (this.currentMode === 'presentation') {
+                    this.updateProcessStep(2);
+                    this.updateAPIDisplay('GET /tasks - Loading...', '');
+                }
+
+                const response = await fetch(`${this.API_BASE_URL}/api/tasks`);
+                const result = await response.json();
+                
+                if (this.currentMode === 'presentation') {
+                    this.updateProcessStep(3);
+                    this.updateAPIDisplay('GET /tasks', JSON.stringify(result, null, 2));
+                }
+
+                if (result.success) {
+                    this.tasks = result.data;
+                    
+                    if (this.currentMode === 'presentation') {
+                        this.updateProcessStep(6);
+                    }
+                    
+                    this.renderTasks();
+                    this.updateCharts();
+                    
+                    if (this.currentMode === 'presentation') {
+                        setTimeout(() => {
+                            this.resetProcessFlow();
+                        }, 1000);
+                    }
+                }
+                
+            } catch (error) {
+                console.error('Error loading tasks:', error);
+                if (this.currentMode === 'presentation') {
+                    this.updateAPIDisplay('GET /tasks', `Error: ${error.message}`);
+                }
+            }
+        }
+
+        async createTask() {
+            const titleId = this.currentMode === 'user' ? 'title' : 'titlePresentation';
+            const descriptionId = this.currentMode === 'user' ? 'description' : 'descriptionPresentation';
+            const priorityId = this.currentMode === 'user' ? 'priority' : 'priorityPresentation';
+            
+            const title = document.getElementById(titleId).value;
+            const description = document.getElementById(descriptionId).value;
+            const priority = document.getElementById(priorityId).value;
+
+            if (!title.trim()) {
+                alert('Please enter a task title');
+                return;
+            }
+
+            const taskData = { 
+                title: title.trim(), 
+                description: description.trim(), 
+                priority: priority
+            };
+
+            if (this.currentMode === 'presentation') {
+                this.updateProcessStep(1);
+            }
+
+            const submitBtn = this.currentMode === 'user' 
+                ? document.getElementById('submitBtn')
+                : document.getElementById('submitBtnPresentation');
+                
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Creating...';
+
+            try {
+                let requestInfo = '';
+
+                if (this.currentMode === 'presentation') {
+                    await this.delay(500);
+                    this.updateProcessStep(2);
+                    this.updateAPIDisplay('Preparing request...', '');
+                    await this.delay(400);
+                    
+                    this.updateProcessStep(3);
+                    requestInfo = `POST /api/tasks\n${JSON.stringify(taskData, null, 2)}`;
+                    this.updateAPIDisplay(requestInfo, 'Sending...');
+                    await this.delay(600);
+                }
+
+                let result;
+                if (this.backendConnected) {
+                    if (this.currentMode === 'presentation') {
+                        this.updateProcessStep(4);
+                        this.updateAPIDisplay(requestInfo, 'Processing...');
+                        await this.delay(800);
+                    }
+
+                    const response = await fetch(`${this.API_BASE_URL}/api/tasks`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(taskData),
+                    });
+                    
+                    result = await response.json();
+                } else {
+                    // Fallback for when backend is not connected
+                    result = {
+                        success: true,
+                        data: {
+                            _id: Date.now(), // Use _id to match backend format
+                            ...taskData,
+                            completed: false,
+                            status: 'pending',
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString()
+                        },
+                        message: 'Task created locally'
+                    };
+                    this.tasks.push(result.data);
+                }
+
+                if (this.currentMode === 'presentation') {
+                    this.updateProcessStep(5);
+                    this.updateAPIDisplay(requestInfo, JSON.stringify(result, null, 2));
+                    await this.delay(400);
+                    
+                    this.updateProcessStep(6);
+                }
+
+                if (result.success) {
+                    document.getElementById('taskForm').reset();
+                    document.getElementById('taskFormPresentation').reset();
+                    
+                    if (!this.backendConnected) {
+                        this.renderTasks();
+                        this.updateCharts();
+                    } else {
+                        this.loadTasks();
+                    }
+                    
+                    if (this.currentMode === 'user') {
+                        this.showRandomQuote();
+                    }
+                }
+
+            } catch (error) {
+                console.error('Error creating task:', error);
+                if (this.currentMode === 'presentation') {
+                    const errorMessage = `POST /api/tasks\nError: ${error.message}`;
+                    this.updateAPIDisplay(errorMessage, '');
+                    this.resetProcessFlow();
+                }
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Create Task';
+            }
+        }
+
+        // ✅ FIXED: Update task method with proper ID handling
+        async updateTask(taskId, updates) {
+            try {
+                if (this.currentMode === 'presentation') {
+                    this.updateAPIDisplay(`PUT /api/tasks/${taskId}`, 'Updating...');
+                }
+                
+                if (this.backendConnected) {
+                    const response = await fetch(`${this.API_BASE_URL}/api/tasks/${taskId}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(updates),
+                    });
+
+                    const result = await response.json();
+                    if (result.success) {
+                        if (this.currentMode === 'presentation') {
+                            this.updateAPIDisplay(`PUT /api/tasks/${taskId}`, JSON.stringify(result, null, 2));
+                        }
+                        this.loadTasks();
+                    }
+                } else {
+                    // ✅ FIXED: Use _id for local updates to match backend format
+                    const taskIndex = this.tasks.findIndex(task => task._id === taskId);
+                    if (taskIndex !== -1) {
+                        this.tasks[taskIndex] = { ...this.tasks[taskIndex], ...updates };
+                        this.renderTasks();
+                        this.updateCharts();
+                    }
+                }
+            } catch (error) {
+                console.error('Error updating task:', error);
+            }
+        }
+
+        // ✅ FIXED: Delete task method with proper ID handling
+        async deleteTask(taskId) {
+            if (!confirm('Are you sure you want to delete this task?')) return;
+
+            try {
+                if (this.currentMode === 'presentation') {
+                    this.updateAPIDisplay(`DELETE /api/tasks/${taskId}`, 'Deleting...');
+                }
+                
+                if (this.backendConnected) {
+                    const response = await fetch(`${this.API_BASE_URL}/api/tasks/${taskId}`, {
+                        method: 'DELETE',
+                    });
+
+                    const result = await response.json();
+                    if (result.success) {
+                        if (this.currentMode === 'presentation') {
+                            this.updateAPIDisplay(`DELETE /api/tasks/${taskId}`, JSON.stringify(result, null, 2));
+                        }
+                        this.loadTasks();
+                    }
+                } else {
+                    // ✅ FIXED: Use _id for local deletion to match backend format
+                    this.tasks = this.tasks.filter(task => task._id !== taskId);
+                    this.renderTasks();
+                    this.updateCharts();
+                }
+            } catch (error) {
+                console.error('Error deleting task:', error);
+            }
+        }
+
+        // ✅ FIXED: Edit functionality with proper task finding
+        handleEditClick(taskId) {
+            const task = this.tasks.find(t => t._id === taskId);
+            if (!task) return;
+
+            this.editingTask = taskId;
+            this.editFormData = {
+                title: task.title,
+                description: task.description || '',
+                priority: task.priority
+            };
+            this.renderTasks();
+        }
+
+        handleEditSave(taskId) {
+            this.updateTask(taskId, this.editFormData);
+            this.handleEditCancel();
+        }
+
+        handleEditCancel() {
+            this.editingTask = null;
+            this.editFormData = {
+                title: '',
+                description: '',
+                priority: 'medium'
+            };
+            this.renderTasks();
+        }
+
+        // ✅ FIXED: Render tasks with proper ID handling and event binding
+        renderTasks() {
+            const containers = ['tasksContainer', 'tasksContainerPresentation'];
+            
+            containers.forEach(containerId => {
+                const container = document.getElementById(containerId);
+                if (!container) return;
+                
+                if (this.tasks.length === 0) {
+                    container.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-icon">📋</div>
+                            <h3>No tasks yet</h3>
+                            <p>Create your first task</p>
+                        </div>
+                    `;
+                } else {
+                    // ✅ FIXED: Use _id consistently and fix event binding
+                    container.innerHTML = this.tasks.map(task => {
+                        const taskId = task._id || task.id; // Handle both _id and id
+                        
+                        if (this.editingTask === taskId) {
+                            return `
+                                <div class="task-item">
+                                    <div class="edit-form">
+                                        <input type="text" 
+                                            value="${this.editFormData.title}" 
+                                            oninput="taskManager.editFormData.title = this.value"
+                                            placeholder="Task title">
+                                        <textarea 
+                                            oninput="taskManager.editFormData.description = this.value"
+                                            placeholder="Task description">${this.editFormData.description}</textarea>
+                                        <select onchange="taskManager.editFormData.priority = this.value">
+                                            <option value="low" ${this.editFormData.priority === 'low' ? 'selected' : ''}>Low</option>
+                                            <option value="medium" ${this.editFormData.priority === 'medium' ? 'selected' : ''}>Medium</option>
+                                            <option value="high" ${this.editFormData.priority === 'high' ? 'selected' : ''}>High</option>
+                                        </select>
+                                        <div class="edit-actions">
+                                            <button onclick="taskManager.handleEditSave(${taskId})">Save</button>
+                                            <button onclick="taskManager.handleEditCancel()">Cancel</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            return `
+                                <div class="task-item ${task.completed ? 'completed' : ''}">
+                                    <div class="task-header">
+                                        <div class="task-title">${task.title}</div>
+                                        <span class="task-priority priority-${task.priority}">
+                                            ${task.priority.toUpperCase()}
+                                        </span>
+                                    </div>
+                                    <div class="task-description">${task.description || 'No description'}</div>
+                                    <div class="task-meta">
+                                        ${new Date(task.createdAt).toLocaleDateString()}
+                                    </div>
+                                    <div class="task-actions">
+                                        <!-- ✅ FIXED: Edit button with proper ID -->
+                                        <button class="btn-edit" onclick="taskManager.handleEditClick(${taskId})">
+                                            ✏️ Edit
+                                        </button>
+                                        <!-- ✅ FIXED: Complete button with proper ID -->
+                                        <button class="btn-complete" onclick="taskManager.updateTask(${taskId}, {completed: ${!task.completed}})">
+                                            ${task.completed ? 'Undo' : 'Complete'}
+                                        </button>
+                                        <!-- ✅ FIXED: Delete button with proper ID -->
+                                        <button class="btn-delete" onclick="taskManager.deleteTask(${taskId})">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            `;
+                        }
+                    }).join('');
+                }
+            });
+            
+            if (this.currentMode === 'user') {
+                this.updateCharts();
+            }
+        }
+
+        delay(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    }
+
+    // Initialize the application
+    const taskManager = new EnhancedTaskManager();
+</script>
+</body>
+</html>
